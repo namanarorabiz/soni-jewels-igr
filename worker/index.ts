@@ -1,4 +1,3 @@
-
 import { z } from "zod";
 import {
   calculate,
@@ -16,19 +15,24 @@ import {
   type Invoice,
 } from "../src/core";
 import { pdf } from "./pdf";
-type Env = { DB: D1Database; ASSETS: Fetcher; LIMIT: RateLimit; SETUP_CODE?: string };
+
+type Env = { DB: D1Database; ASSETS: Fetcher; LIMIT: RateLimit };
 const json = Response.json.bind(Response);
 const encoder = new TextEncoder();
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
+
 function hex(bytes: Uint8Array) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
+
 function fromHex(value: string) {
   return new Uint8Array(value.match(/.{2}/g)?.map((v) => parseInt(v, 16)) ?? []);
 }
+
 async function digest(value: string) {
   return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));
 }
+
 async function hashSecret(value: string, salt = hex(crypto.getRandomValues(new Uint8Array(16)))) {
   const key = await crypto.subtle.importKey("raw", encoder.encode(value), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits(
@@ -38,18 +42,22 @@ async function hashSecret(value: string, salt = hex(crypto.getRandomValues(new U
   );
   return { salt, hash: hex(new Uint8Array(bits)) };
 }
+
 function cookieToken(req: Request) {
   return req.headers.get("Cookie")?.split(";").map((v) => v.trim()).find((v) => v.startsWith("soni_session="))?.slice("soni_session=".length) || "";
 }
+
 function cookie(value: string, url: URL) {
   return "soni_session=" + value + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" + (value ? SESSION_SECONDS : 0) + (url.protocol === "https:" ? "; Secure" : "");
 }
+
 async function sessionResponse(DB: D1Database, url: URL) {
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   const expires = Math.floor(Date.now() / 1000) + SESSION_SECONDS;
   await DB.prepare("INSERT INTO auth_sessions(token_hash,expires_at) VALUES (?,?)").bind(await digest(token), expires).run();
   return json({ ok: true }, { headers: { "Set-Cookie": cookie(token, url) } });
 }
+
 async function isAuthenticated(req: Request, DB: D1Database) {
   const token = cookieToken(req);
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return false;
@@ -57,12 +65,15 @@ async function isAuthenticated(req: Request, DB: D1Database) {
     .bind(await digest(token), Math.floor(Date.now() / 1000)).first();
   return !!found;
 }
+
 function recoveryValue(value: string) {
   return value.trim().toUpperCase().replace(/[\s-]/g, "");
 }
+
 function fail(message: string, status = 400): never {
   throw json({ error: message }, { status });
 }
+
 function file(data: BodyInit, type: string, name: string) {
   return new Response(data, {
     headers: {
@@ -71,6 +82,7 @@ function file(data: BodyInit, type: string, name: string) {
     },
   });
 }
+
 type Row = {
   invoice_number: string;
   id: string;
@@ -79,6 +91,7 @@ type Row = {
   status: string;
   cancellation_reason: string;
 };
+
 function read(r: Row): Invoice {
   return {
     ...JSON.parse(r.invoice_snapshot),
@@ -89,11 +102,13 @@ function read(r: Row): Invoice {
     reason: r.cancellation_reason,
   };
 }
+
 async function api(req: Request, env: Env, url: URL) {
   const { DB } = env;
   const route = req.method + " " + url.pathname.slice(5),
     params = Object.fromEntries(url.searchParams);
   const sql = (q: string, ...args: unknown[]) => DB.prepare(q).bind(...args);
+
   async function body() {
     if (!req.headers.get("content-type")?.startsWith("application/json"))
       fail("Expected JSON", 415);
@@ -107,32 +122,36 @@ async function api(req: Request, env: Env, url: URL) {
       fail("Invalid JSON");
     }
   }
+
   if (route === "GET auth/status") {
     const user = await sql("SELECT username FROM app_user WHERE id=1").first<{ username: string }>();
     const authenticated = !!user && await isAuthenticated(req, DB);
     return json({ configured: !!user, authenticated, username: authenticated ? user?.username || "" : "" });
   }
+
   if (route === "POST auth/setup") {
     const input = z.object({
-      setupCode: z.string().min(1).max(200),
       username: z.string().trim().min(3).max(60).regex(/^[A-Za-z0-9._-]+$/),
       password: z.string().min(12).max(128),
       recoveryCode: z.string().min(12).max(128),
     }).parse(await body());
-    if (!env.SETUP_CODE || env.SETUP_CODE.length < 20)
-      fail("The first setup code is not configured. Set the SETUP_CODE Worker secret before opening this app.", 503);
-    if (input.setupCode !== env.SETUP_CODE) fail("Invalid first setup code.", 401);
     if (await sql("SELECT 1 ok FROM app_user WHERE id=1").first()) fail("The shopkeeper login is already set up.", 409);
     const password = await hashSecret(input.password);
     const recoveryValueNormalized = recoveryValue(input.recoveryCode);
     if (recoveryValueNormalized.length < 12) fail("Recovery code must contain at least 12 non-space characters.");
     const recovery = await hashSecret(recoveryValueNormalized);
-    await DB.batch([
-      sql("INSERT INTO app_user(id,username,password_salt,password_hash,recovery_salt,recovery_hash) VALUES (1,?,?,?,?,?)", input.username, password.salt, password.hash, recovery.salt, recovery.hash),
-      sql("INSERT INTO audit_logs(action,details) VALUES ('Login setup','Single shopkeeper account')"),
-    ]);
+    try {
+      await DB.batch([
+        sql("INSERT INTO app_user(id,username,password_salt,password_hash,recovery_salt,recovery_hash) VALUES (1,?,?,?,?,?)", input.username, password.salt, password.hash, recovery.salt, recovery.hash),
+        sql("INSERT INTO audit_logs(action,details) VALUES ('Login setup','Single shopkeeper account')"),
+      ]);
+    } catch (e) {
+      if (await sql("SELECT 1 ok FROM app_user WHERE id=1").first()) fail("The shopkeeper login is already set up.", 409);
+      throw e;
+    }
     return sessionResponse(DB, url);
   }
+
   if (route === "POST auth/login") {
     const input = z.object({ username: z.string().trim().min(1).max(60), password: z.string().min(1).max(128) }).parse(await body());
     const user = await sql("SELECT username,password_salt,password_hash FROM app_user WHERE id=1 AND username=?").bind(input.username).first<{ username: string; password_salt: string; password_hash: string }>();
@@ -141,6 +160,7 @@ async function api(req: Request, env: Env, url: URL) {
     await sql("DELETE FROM auth_sessions WHERE expires_at<=?", Math.floor(Date.now() / 1000)).run();
     return sessionResponse(DB, url);
   }
+
   if (route === "POST auth/recover") {
     const input = z.object({ username: z.string().trim().min(1).max(60), recoveryCode: z.string().min(1).max(128), newPassword: z.string().min(12).max(128) }).parse(await body());
     const user = await sql("SELECT username,recovery_salt,recovery_hash FROM app_user WHERE id=1 AND username=?").bind(input.username).first<{ username: string; recovery_salt: string; recovery_hash: string }>();
@@ -154,6 +174,7 @@ async function api(req: Request, env: Env, url: URL) {
     ]);
     return json({ ok: true });
   }
+
   if (route === "POST auth/recovery-code") {
     const input = z.object({ currentPassword: z.string().min(1).max(128), recoveryCode: z.string().min(12).max(128) }).parse(await body());
     const user = await sql("SELECT password_salt,password_hash FROM app_user WHERE id=1").first<{ password_salt: string; password_hash: string }>();
@@ -168,16 +189,19 @@ async function api(req: Request, env: Env, url: URL) {
     ]);
     return json({ ok: true });
   }
+
   if (route === "POST auth/logout") {
     const token = cookieToken(req);
     if (token) await sql("DELETE FROM auth_sessions WHERE token_hash=?", await digest(token)).run();
     return json({ ok: true }, { headers: { "Set-Cookie": cookie("", url) } });
   }
+
   const saved = await sql(
     "SELECT value FROM business_settings WHERE key='business'",
   ).first<string>("value");
   const s: Settings = saved ? JSON.parse(saved) : defaults;
   const date = today();
+
   async function next(day: string, kind: Draft["kind"] = "GST Invoice") {
     const last = await sql(
       "SELECT sequence_number FROM invoice_sequences WHERE financial_year=?",
@@ -185,6 +209,7 @@ async function api(req: Request, env: Env, url: URL) {
     ).first<number>("sequence_number");
     return documentSerial(s, day, Math.max(+s.start, (last || 0) + 1), kind);
   }
+
   if (route === "GET settings")
     return json({
       s,
@@ -193,6 +218,7 @@ async function api(req: Request, env: Env, url: URL) {
         z.enum(["GST Invoice", "Bill of Supply", "Estimate"]).parse(params.kind ?? "GST Invoice"),
       ),
     });
+
   if (route === "PUT settings") {
     const value = settings.parse(await body());
     await DB.batch([
@@ -206,8 +232,10 @@ async function api(req: Request, env: Env, url: URL) {
     ]);
     return json(value);
   }
+
   const columns =
     "id,invoice_number,document_type,invoice_date,customer_name,customer_phone,taxable_amount,(cgst_amount+sgst_amount+igst_amount) gst,grand_total,status,cancellation_reason";
+
   if (route === "GET dashboard") {
     const stats = await sql(
       `SELECT count(*) count,count(*) FILTER(WHERE invoice_date=?) daily,
@@ -228,6 +256,7 @@ coalesce(sum(grand_total) FILTER(WHERE status='Issued'),0) total FROM invoices`,
       ).results,
     });
   }
+
   if (route === "POST invoices") {
     const d = draft.parse(await body());
     function replay(previous: Row) {
@@ -332,6 +361,7 @@ SELECT ?,? || printf('%04d',sequence_number),${values.map(() => "?")} FROM invoi
       throw e;
     }
   }
+
   if (route === "GET backup") {
     const names = [
       "business_settings",
@@ -349,6 +379,7 @@ SELECT ?,? || printf('%04d',sequence_number),${values.map(() => "?")} FROM invoi
       "Soni-Jewels-" + date + ".json",
     );
   }
+
   if (route === "GET invoices" || route === "GET invoices/export") {
     const clauses = ["1"],
       args: string[] = [];
@@ -433,6 +464,7 @@ SELECT ?,? || printf('%04d',sequence_number),${values.map(() => "?")} FROM invoi
     ]);
     return json({ ...(summary.results[0] as object), rows: list.results });
   }
+
   const match = /^\/api\/invoices\/([a-f0-9-]+)(?:\/(pdf|cancel))?$/.exec(
     url.pathname,
   );
@@ -463,6 +495,7 @@ SELECT ?,? || printf('%04d',sequence_number),${values.map(() => "?")} FROM invoi
     );
   return json(invoice);
 }
+
 export default {
   async fetch(req: Request, env: Env) {
     let res: Response;
