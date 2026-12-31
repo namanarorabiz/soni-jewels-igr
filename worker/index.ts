@@ -134,12 +134,12 @@ async function api(req: Request, env: Env, url: URL) {
     const input = z.object({
       username: z.string().trim().min(3).max(60).regex(/^[A-Za-z0-9._-]+$/),
       password: z.string().min(8).max(128),
-      recoveryCode: z.string().min(12).max(128),
+      recoveryCode: z.string().min(8).max(128),
     }).parse(await body());
     if (await sql("SELECT 1 ok FROM app_user WHERE id=1").first()) fail("The shopkeeper login is already set up.", 409);
     const password = await hashSecret(input.password);
     const recoveryValueNormalized = recoveryValue(input.recoveryCode);
-    if (recoveryValueNormalized.length < 12) fail("Recovery code must contain at least 12 non-space characters.");
+    if (recoveryValueNormalized.length < 8) fail("Recovery code must contain at least 8 non-space characters.");
     const recovery = await hashSecret(recoveryValueNormalized);
     try {
       await DB.batch([
@@ -163,9 +163,11 @@ async function api(req: Request, env: Env, url: URL) {
   }
 
   if (route === "POST auth/recover") {
-    const input = z.object({ username: z.string().trim().min(1).max(60), recoveryCode: z.string().min(1).max(128), newPassword: z.string().min(8).max(128) }).parse(await body());
+    const input = z.object({ username: z.string().trim().min(1).max(60), recoveryCode: z.string().min(8).max(128), newPassword: z.string().min(8).max(128) }).parse(await body());
     const user = await sql("SELECT username,recovery_salt,recovery_hash FROM app_user WHERE id=1 AND username=?").bind(input.username).first<{ username: string; recovery_salt: string; recovery_hash: string }>();
-    const checked = user ? await hashSecret(recoveryValue(input.recoveryCode), user.recovery_salt) : null;
+    const normalizedCode = recoveryValue(input.recoveryCode);
+    if (normalizedCode.length < 8) fail("Recovery code must contain at least 8 non-space characters.");
+    const checked = user ? await hashSecret(normalizedCode, user.recovery_salt) : null;
     if (!user || checked?.hash !== user.recovery_hash) fail("Username or recovery code is incorrect.", 401);
     const password = await hashSecret(input.newPassword);
     await DB.batch([
@@ -177,12 +179,12 @@ async function api(req: Request, env: Env, url: URL) {
   }
 
   if (route === "POST auth/recovery-code") {
-    const input = z.object({ currentPassword: z.string().min(1).max(128), recoveryCode: z.string().min(12).max(128) }).parse(await body());
+    const input = z.object({ currentPassword: z.string().min(1).max(128), recoveryCode: z.string().min(8).max(128) }).parse(await body());
     const user = await sql("SELECT password_salt,password_hash FROM app_user WHERE id=1").first<{ password_salt: string; password_hash: string }>();
     const checked = user ? await hashSecret(input.currentPassword, user.password_salt) : null;
     if (!user || checked?.hash !== user.password_hash) fail("Current password is incorrect.", 401);
     const recoveryValueNormalized = recoveryValue(input.recoveryCode);
-    if (recoveryValueNormalized.length < 12) fail("Recovery code must contain at least 12 non-space characters.");
+    if (recoveryValueNormalized.length < 8) fail("Recovery code must contain at least 8 non-space characters.");
     const recovery = await hashSecret(recoveryValueNormalized);
     await DB.batch([
       sql("UPDATE app_user SET recovery_salt=?,recovery_hash=?,updated_at=CURRENT_TIMESTAMP WHERE id=1", recovery.salt, recovery.hash),
@@ -449,6 +451,7 @@ SELECT ?,? || printf('%04d',sequence_number),${values.map(() => "?")} FROM invoi
         "Invoices.csv",
       );
     }
+
     const page = z.coerce
       .number()
       .int()
@@ -551,6 +554,7 @@ export default {
                 { status: 500 },
               );
     }
+
     for (const [k, v] of Object.entries({
       "Cache-Control": new URL(req.url).pathname.startsWith("/assets/")
         ? "public,max-age=31536000,immutable"
@@ -561,6 +565,7 @@ export default {
         "default-src 'self'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'self' blob:; base-uri 'none'",
     }))
       res.headers.set(k, v);
+
     return res;
   },
 };
