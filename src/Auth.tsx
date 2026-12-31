@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { KeyRound, LockKeyhole } from "lucide-react";
+import { Eye, EyeOff, KeyRound, LockKeyhole } from "lucide-react";
 import { api } from "./ui";
 
 export function AuthPanel({
@@ -16,6 +16,7 @@ export function AuthPanel({
   const [password, setPassword] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState(error);
   const [busy, setBusy] = useState(false);
 
@@ -102,9 +103,9 @@ export function AuthPanel({
                 Password
                 <input
                   required
-                  minLength={12}
+                  minLength={8}
                   maxLength={128}
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -122,8 +123,8 @@ export function AuthPanel({
                 />
               </label>
               <small>
-                Use at least 12 characters. It is stored securely and cannot be
-                viewed later.
+                Password: use at least 8 characters. Recovery code: use at least
+                12 characters and keep it safe.
               </small>
             </>
           )}
@@ -133,7 +134,7 @@ export function AuthPanel({
               Password
               <input
                 required
-                type="password"
+                type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -156,9 +157,9 @@ export function AuthPanel({
                 New password
                 <input
                   required
-                  minLength={12}
+                  minLength={8}
                   maxLength={128}
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -166,6 +167,16 @@ export function AuthPanel({
               </label>
             </>
           )}
+
+          <button
+            className="link auth-link"
+            type="button"
+            aria-pressed={showPassword}
+            onClick={() => setShowPassword((value) => !value)}
+          >
+            {showPassword ? <EyeOff /> : <Eye />}
+            {showPassword ? "Hide password" : "Show password"}
+          </button>
 
           {(message || error) && (
             <p className="auth-message" role="alert">
