@@ -10,6 +10,7 @@ import {
   states,
 } from "./core";
 import { Card, Field, fields } from "./ui";
+
 export function Business({
   s,
   set,
@@ -29,6 +30,7 @@ export function Business({
   const [currentPassword, setCurrentPassword] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
   const [recoveryMessage, setRecoveryMessage] = useState("");
+
   return (
     <>
       <Card title="Business Information">
@@ -43,29 +45,67 @@ export function Business({
         <Field label="State code" value={states[s.state] || ""} />
         <small className="wide">* Required to issue a tax invoice</small>
       </Card>
+
       <Card title="Bank Details">
         {f("holder", "Account holder name")}
         {f("bank", "Bank name")}
         {f("account", "Bank account number")}
         {f("ifsc", "IFSC code")}
       </Card>
+
       <Card title="Login & Recovery">
         <Field label="Shopkeeper username" value={username} />
-        <label className="wide">Current password<input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} /></label>
-        <label className="wide">New recovery code<input autoComplete="off" minLength={12} maxLength={128} value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value)} /></label>
-        <small className="wide">Use at least 12 characters and store it safely. It is saved as a secure hash and cannot be viewed later.</small>
-        {recoveryMessage && <small className="wide" role="status">{recoveryMessage}</small>}
-        <button type="button" onClick={async () => {
-          try {
-            await changeRecovery(currentPassword, recoveryCode);
-            setCurrentPassword("");
-            setRecoveryCode("");
-            setRecoveryMessage("Recovery code updated. Store the new code safely.");
-          } catch (e) {
-            setRecoveryMessage(e instanceof Error ? e.message : "Could not update recovery code.");
-          }
-        }}>Update Recovery Code</button>
+        <label className="wide">
+          Current password
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+          />
+        </label>
+        <label className="wide">
+          New recovery code
+          <input
+            autoComplete="off"
+            minLength={8}
+            maxLength={128}
+            value={recoveryCode}
+            onChange={(e) => setRecoveryCode(e.target.value)}
+          />
+        </label>
+        <small className="wide">
+          Use at least 8 characters and store it safely. It is saved as a secure
+          hash and cannot be viewed later.
+        </small>
+        {recoveryMessage && (
+          <small className="wide" role="status">
+            {recoveryMessage}
+          </small>
+        )}
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              await changeRecovery(currentPassword, recoveryCode);
+              setCurrentPassword("");
+              setRecoveryCode("");
+              setRecoveryMessage(
+                "Recovery code updated. Store the new code safely.",
+              );
+            } catch (e) {
+              setRecoveryMessage(
+                e instanceof Error
+                  ? e.message
+                  : "Could not update recovery code.",
+              );
+            }
+          }}
+        >
+          Update Recovery Code
+        </button>
       </Card>
+
       <Card title="Invoice Settings">
         {f("prefix", "Invoice prefix")}
         {f("start", "Starting invoice number")}
@@ -82,6 +122,7 @@ export function Business({
           <Save /> Save Settings
         </button>
       </Card>
+
       <Card title="Backup">
         <button onClick={() => backup("invoices/export")}>
           <Download /> Complete Invoice History CSV
@@ -93,6 +134,7 @@ export function Business({
     </>
   );
 }
+
 export function Editor({
   d,
   s,
@@ -111,14 +153,27 @@ export function Editor({
   const f = fields(d, set),
     c = calculate(d, s),
     mode = structure(d, s);
+
   return (
     <div className="editor">
       <div>
-      <Card title="Bill Information">
-          {f("kind", "Document type", "", ["GST Invoice", "Bill of Supply", "Estimate"])}
-          <Field label={d.kind === "Estimate" ? "Estimate number (assigned on save)" : "Bill number (assigned on issue)"} value={next} />
+        <Card title="Bill Information">
+          {f("kind", "Document type", "", [
+            "GST Invoice",
+            "Bill of Supply",
+            "Estimate",
+          ])}
+          <Field
+            label={
+              d.kind === "Estimate"
+                ? "Estimate number (assigned on save)"
+                : "Bill number (assigned on issue)"
+            }
+            value={next}
+          />
           {f("date", d.kind === "Estimate" ? "Estimate date" : "Bill date", "date")}
         </Card>
+
         <Card title="Customer Details">
           {f("name", "Customer name *")}
           {f("phone", "Phone number", "tel")}
@@ -128,11 +183,13 @@ export function Editor({
           {f("gstin", "Customer GSTIN")}
           {f("supply", "Place of supply *")}
         </Card>
+
         <Card title="Transport Details">
           {f("transport", "Transport")}
           {f("gr", "GR number")}
           {f("transportPhone", "Transport phone", "tel")}
         </Card>
+
         <section>
           <h2>Description of Goods</h2>
           {d.items.map((i, n) => {
@@ -173,33 +230,50 @@ export function Editor({
             Add Product
           </button>
         </section>
+
         <Card title="Charges & Tax">
           {f("making", "Making Charges Etc. (₹)", "decimal")}
-          {d.kind !== "Bill of Supply" && f(
-            "mode",
-            d.kind === "Estimate" ? "Estimated tax" : "GST structure",
-            "",
-            (d.kind === "Estimate" ? "Auto|No GST|CGST + SGST|IGST" : "Auto|CGST + SGST|IGST").split("|"),
-          )}
+          {d.kind !== "Bill of Supply" &&
+            f(
+              "mode",
+              d.kind === "Estimate" ? "Estimated tax" : "GST structure",
+              "",
+              (
+                d.kind === "Estimate"
+                  ? "Auto|No GST|CGST + SGST|IGST"
+                  : "Auto|CGST + SGST|IGST"
+              ).split("|"),
+            )}
           {d.kind !== "Bill of Supply" && mode === "CGST + SGST" && (
             <>
               {f("cgst", "CGST (%)", "decimal")}
               {f("sgst", "SGST (%)", "decimal")}
             </>
           )}
-          {d.kind !== "Bill of Supply" && mode === "IGST" && f("igst", "IGST (%)", "decimal")}
+          {d.kind !== "Bill of Supply" &&
+            mode === "IGST" &&
+            f("igst", "IGST (%)", "decimal")}
           {f("round", "Round off (+/− ₹)", "decimal")}
         </Card>
       </div>
+
       <section className="summary">
         <h2>{d.kind === "Estimate" ? "Estimate Summary" : "Bill Summary"}</h2>
         {Object.entries({
           Subtotal: c.subtotal,
           "Making Charges": c.making,
           "Taxable Amount": c.taxable,
-          ...(d.kind === "Bill of Supply" || d.mode === "No GST" ? {} : {
-            ...(d.kind === "Estimate" ? { "Estimated CGST": c.cgst, "Estimated SGST": c.sgst, "Estimated IGST": c.igst } : { CGST: c.cgst, SGST: c.sgst, IGST: c.igst }),
-          }),
+          ...(d.kind === "Bill of Supply" || d.mode === "No GST"
+            ? {}
+            : {
+                ...(d.kind === "Estimate"
+                  ? {
+                      "Estimated CGST": c.cgst,
+                      "Estimated SGST": c.sgst,
+                      "Estimated IGST": c.igst,
+                    }
+                  : { CGST: c.cgst, SGST: c.sgst, IGST: c.igst }),
+              }),
           "Round Off": c.round,
           "Grand Total": c.total,
         }).map(([name, value]) => (
