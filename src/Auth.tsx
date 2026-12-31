@@ -115,7 +115,7 @@ export function AuthPanel({
                 Recovery code
                 <input
                   required
-                  minLength={12}
+                  minLength={8}
                   maxLength={128}
                   autoComplete="off"
                   value={recoveryCode}
@@ -123,8 +123,8 @@ export function AuthPanel({
                 />
               </label>
               <small>
-                Password: use at least 8 characters. Recovery code: use at least
-                12 characters and keep it safe.
+                Password and recovery code: use at least 8 characters. Keep the
+                recovery code somewhere safe.
               </small>
             </>
           )}
@@ -148,6 +148,8 @@ export function AuthPanel({
                 Recovery code
                 <input
                   required
+                  minLength={8}
+                  maxLength={128}
                   autoComplete="off"
                   value={recoveryCode}
                   onChange={(e) => setRecoveryCode(e.target.value)}
