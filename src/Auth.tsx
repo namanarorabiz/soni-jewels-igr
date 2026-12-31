@@ -15,21 +15,23 @@ export function AuthPanel({
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
-  const [setupCode, setSetupCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [message, setMessage] = useState(error);
   const [busy, setBusy] = useState(false);
+
   useEffect(() => {
     setMode(configured ? "login" : "setup");
     setMessage(error);
   }, [configured, error]);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setMessage("");
+
     try {
       if (mode === "setup") {
-        await api("auth/setup", { username, password, recoveryCode, setupCode });
+        await api("auth/setup", { username, password, recoveryCode });
         await onAuth();
       } else if (mode === "recover") {
         await api("auth/recover", { username, recoveryCode, newPassword });
@@ -47,12 +49,21 @@ export function AuthPanel({
       setBusy(false);
     }
   }
+
   return (
     <main className="auth-shell">
       <section className="auth-card">
-        <div className="auth-mark"><KeyRound /></div>
+        <div className="auth-mark">
+          <KeyRound />
+        </div>
         <p className="eyebrow">SONI JEWELS</p>
-        <h1>{mode === "setup" ? "Set up your login" : mode === "recover" ? "Reset password" : "Welcome back"}</h1>
+        <h1>
+          {mode === "setup"
+            ? "Set up your login"
+            : mode === "recover"
+              ? "Reset password"
+              : "Welcome back"}
+        </h1>
         <p className="muted">
           {mode === "setup"
             ? "Create the shopkeeper login and save a recovery code somewhere safe."
@@ -60,27 +71,143 @@ export function AuthPanel({
               ? "Enter your recovery code to choose a new password."
               : "Sign in to manage bills and customer history."}
         </p>
+
         <form onSubmit={submit} className="auth-form">
           {mode !== "setup" && (
-            <label>Username<input required autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} /></label>
+            <label>
+              Username
+              <input
+                required
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+              />
+            </label>
           )}
-          {mode === "setup" && <>
-            <label>First setup code<input required autoComplete="off" value={setupCode} onChange={(e) => setSetupCode(e.target.value)} /></label>
-            <label>Username<input required minLength={3} maxLength={60} autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} /></label>
-            <label>Password<input required minLength={12} maxLength={128} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-            <label>Recovery code<input required minLength={12} maxLength={128} autoComplete="off" value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value)} /></label>
-            <small>Use at least 12 characters. It is stored securely and cannot be viewed later.</small>
-          </>}
-          {mode === "login" && <label>Password<input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>}
-          {mode === "recover" && <>
-            <label>Recovery code<input required autoComplete="off" value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value)} /></label>
-            <label>New password<input required minLength={12} maxLength={128} type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></label>
-          </>}
-          {(message || error) && <p className="auth-message" role="alert">{message || error}</p>}
-          <button className="gold" disabled={busy} type="submit"><LockKeyhole />{busy ? "Please wait…" : mode === "setup" ? "Create secure login" : mode === "recover" ? "Change password" : "Sign in"}</button>
+
+          {mode === "setup" && (
+            <>
+              <label>
+                Username
+                <input
+                  required
+                  minLength={3}
+                  maxLength={60}
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                />
+              </label>
+              <label>
+                Password
+                <input
+                  required
+                  minLength={12}
+                  maxLength={128}
+                  type="password"
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </label>
+              <label>
+                Recovery code
+                <input
+                  required
+                  minLength={12}
+                  maxLength={128}
+                  autoComplete="off"
+                  value={recoveryCode}
+                  onChange={(e) => setRecoveryCode(e.target.value)}
+                />
+              </label>
+              <small>
+                Use at least 12 characters. It is stored securely and cannot be
+                viewed later.
+              </small>
+            </>
+          )}
+
+          {mode === "login" && (
+            <label>
+              Password
+              <input
+                required
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </label>
+          )}
+
+          {mode === "recover" && (
+            <>
+              <label>
+                Recovery code
+                <input
+                  required
+                  autoComplete="off"
+                  value={recoveryCode}
+                  onChange={(e) => setRecoveryCode(e.target.value)}
+                />
+              </label>
+              <label>
+                New password
+                <input
+                  required
+                  minLength={12}
+                  maxLength={128}
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                />
+              </label>
+            </>
+          )}
+
+          {(message || error) && (
+            <p className="auth-message" role="alert">
+              {message || error}
+            </p>
+          )}
+
+          <button className="gold" disabled={busy} type="submit">
+            <LockKeyhole />
+            {busy
+              ? "Please wait…"
+              : mode === "setup"
+                ? "Create secure login"
+                : mode === "recover"
+                  ? "Change password"
+                  : "Sign in"}
+          </button>
         </form>
-        {configured && mode === "login" && <button className="link auth-link" onClick={() => { setMode("recover"); setMessage(""); }}>Forgot password? Use recovery code</button>}
-        {configured && mode === "recover" && <button className="link auth-link" onClick={() => { setMode("login"); setMessage(""); }}>Back to sign in</button>}
+
+        {configured && mode === "login" && (
+          <button
+            className="link auth-link"
+            onClick={() => {
+              setMode("recover");
+              setMessage("");
+            }}
+          >
+            Forgot password? Use recovery code
+          </button>
+        )}
+
+        {configured && mode === "recover" && (
+          <button
+            className="link auth-link"
+            onClick={() => {
+              setMode("login");
+              setMessage("");
+            }}
+          >
+            Back to sign in
+          </button>
+        )}
       </section>
     </main>
   );
