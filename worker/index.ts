@@ -13,6 +13,7 @@ import {
   today,
   type Settings,
   type Invoice,
+  type Draft,
 } from "../src/core";
 import { pdf } from "./pdf";
 
