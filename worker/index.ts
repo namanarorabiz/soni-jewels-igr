@@ -133,7 +133,7 @@ async function api(req: Request, env: Env, url: URL) {
   if (route === "POST auth/setup") {
     const input = z.object({
       username: z.string().trim().min(3).max(60).regex(/^[A-Za-z0-9._-]+$/),
-      password: z.string().min(12).max(128),
+      password: z.string().min(8).max(128),
       recoveryCode: z.string().min(12).max(128),
     }).parse(await body());
     if (await sql("SELECT 1 ok FROM app_user WHERE id=1").first()) fail("The shopkeeper login is already set up.", 409);
@@ -163,7 +163,7 @@ async function api(req: Request, env: Env, url: URL) {
   }
 
   if (route === "POST auth/recover") {
-    const input = z.object({ username: z.string().trim().min(1).max(60), recoveryCode: z.string().min(1).max(128), newPassword: z.string().min(12).max(128) }).parse(await body());
+    const input = z.object({ username: z.string().trim().min(1).max(60), recoveryCode: z.string().min(1).max(128), newPassword: z.string().min(8).max(128) }).parse(await body());
     const user = await sql("SELECT username,recovery_salt,recovery_hash FROM app_user WHERE id=1 AND username=?").bind(input.username).first<{ username: string; recovery_salt: string; recovery_hash: string }>();
     const checked = user ? await hashSecret(recoveryValue(input.recoveryCode), user.recovery_salt) : null;
     if (!user || checked?.hash !== user.recovery_hash) fail("Username or recovery code is incorrect.", 401);
