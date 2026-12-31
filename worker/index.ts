@@ -536,7 +536,7 @@ export default {
         res = new Response(asset.body, asset);
       }
     } catch (e) {
-      res =
+           console.error("Worker request failed:", e);  res =
         e instanceof Response
           ? e
           : e instanceof z.ZodError
