@@ -12,8 +12,8 @@ binding = "ASSETS"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "soni-jewels"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_name = "soni-jewels-igr"
+database_id = "f2f3a894-c835-4c89-a2bf-03502f0b037a"
 
 [[ratelimits]]
 name = "LIMIT"
