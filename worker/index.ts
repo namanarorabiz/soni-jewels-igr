@@ -37,7 +37,7 @@ async function digest(value: string) {
 async function hashSecret(value: string, salt = hex(crypto.getRandomValues(new Uint8Array(16)))) {
   const key = await crypto.subtle.importKey("raw", encoder.encode(value), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", salt: fromHex(salt), iterations: 120000, hash: "SHA-256" },
+    { name: "PBKDF2", salt: fromHex(salt), iterations: 100000, hash: "SHA-256" },
     key,
     256,
   );
